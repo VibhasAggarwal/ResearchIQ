@@ -1,0 +1,13 @@
+streamlit
+fastapi
+uvicorn
+python-dotenv
+pydantic
+google-genai
+pymupdf
+sentence-transformers
+chromadb
+pytest
+requests
+bcrypt
+PyJWT

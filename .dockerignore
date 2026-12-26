@@ -1,0 +1,28 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local secrets & runtime data
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+data/*
+!data/.gitkeep
+*.log
+
+# Git, tests & IDE files
+.git/
+.gitignore
+tests/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

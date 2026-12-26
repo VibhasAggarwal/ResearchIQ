@@ -1,0 +1,52 @@
+# Render Infrastructure-as-Code Blueprint for ResearchIQ Backend
+# Note: Local Sentence Transformers + PyTorch + ChromaDB require >= 2 GB RAM and a persistent disk.
+# Render Free Tier (512 MB RAM, ephemeral filesystem) is NOT sufficient for the backend.
+
+services:
+  - type: web
+    name: researchiq-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    plan: standard # 2 GB RAM / 1 CPU minimum for PyTorch + MiniLM + ChromaDB
+    healthCheckPath: /health
+    disk:
+      name: researchiq-data
+      mountPath: /app/data
+      sizeGB: 10
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATA_DIR
+        value: /app/data
+      - key: CHROMA_DB_DIR
+        value: /app/data/chroma_db
+      - key: PROCESSED_DOCS_DIR
+        value: /app/data/processed
+      - key: EVALUATION_STORAGE_DIR
+        value: /app/data/evaluations
+      - key: EMBEDDING_MODEL
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_TIMEOUT_SECONDS
+        value: "45"
+      - key: GEMINI_MAX_RETRIES
+        value: "2"
+      - key: MAX_PDF_SIZE_MB
+        value: "25"
+      - key: MAX_FILES_PER_UPLOAD
+        value: "10"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "120"
+      - key: ENABLE_API_DOCS
+        value: "true"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: GEMINI_API_KEY
+        sync: false # Set securely in Render Dashboard
+      - key: JWT_SECRET_KEY
+        generateValue: true # Render generates a strong random secret automatically
+      - key: JWT_EXPIRATION_MINUTES
+        value: "60"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # Set to your deployed Streamlit URL, e.g. https://researchiq.streamlit.app

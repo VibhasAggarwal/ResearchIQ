@@ -1,0 +1,51 @@
+# ResearchIQ Backend (FastAPI + PyMuPDF + Sentence Transformers + ChromaDB + Gemini)
+FROM python:3.11-slim
+
+ARG PRELOAD_EMBEDDING_MODEL=true
+ARG EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    APP_ENV=production \
+    DATA_DIR=/app/data \
+    HF_HOME=/app/model_cache \
+    SENTENCE_TRANSFORMERS_HOME=/app/model_cache \
+    EMBEDDING_MODEL=${EMBEDDING_MODEL} \
+    PORT=8000
+
+WORKDIR /app
+
+# Minimal runtime system libraries required by PyMuPDF / scientific wheels
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install lean CPU-only PyTorch first to avoid ~2.5 GB of unused CUDA dependencies
+COPY requirements-backend.txt .
+RUN pip install --upgrade pip \
+    && pip install --index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install -r requirements-backend.txt
+
+# Copy backend source only
+COPY backend ./backend
+
+# Create persistent data & model cache directories owned by a non-root user
+RUN adduser --disabled-password --gecos "" appuser \
+    && mkdir -p /app/data/processed /app/data/chroma_db /app/data/evaluations /app/model_cache \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+# Pre-download embedding weights into the container cache so first upload does not cold-download
+RUN if [ "$PRELOAD_EMBEDDING_MODEL" = "true" ]; then \
+        python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${EMBEDDING_MODEL}')"; \
+    fi
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/health', timeout=4)" || exit 1
+
+# Use 1 worker to prevent multiplying PyTorch RAM and keep ChromaDB SQLite single-writer safe
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --timeout-keep-alive 75 --proxy-headers"]
